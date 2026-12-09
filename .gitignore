@@ -1,0 +1,17 @@
+
+# Dependencies
+node_modules/
+
+# Private environment variables
+.env
+.env.*
+!.env.example
+
+# Database and uploaded files
+data/
+*.db
+*.db-shm
+*.db-wal/
+
+# Frontend build
+client/dist/
