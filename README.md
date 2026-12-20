@@ -1,104 +1,111 @@
 # Our Little Universe
 
-A private shared scrapbook for James & Meng. Built with React + Vite, Express, SQLite, bcrypt password hashing, and signed HTTP-only session cookies.
+A private shared scrapbook for James & Meng. Built with React + Vite, Express, Supabase Postgres, private Supabase Storage, bcrypt password hashing, and signed HTTP-only session cookies.
 
-## Recent improvements
+## What changed for free hosting
 
-- Uploaded photos are automatically resized (maximum 1920 px on the longest side) and compressed to WebP in the browser before upload. Animated GIFs remain unchanged; uploaded videos keep their original quality.
-- James and Meng can change the password for their currently signed-in account from **More → Settings → Change password**. The server verifies the current password and stores the new bcrypt hash in the persistent SQLite database.
-- Mobile navigation now uses a compact grid, with responsive layouts for cards, forms, galleries, counters, and dialogs.
+- Render hosts the Node.js application.
+- Supabase Postgres stores memories, entries, settings, and password hashes.
+- A private Supabase Storage bucket stores uploaded photos and videos.
+- The browser never receives the Supabase service-role key. The Express server creates short-lived signed media URLs after checking the user's session or the explicit public-share token.
+- Uploads are limited to 50 MB per file to fit the Supabase Free plan's maximum file-size setting.
 
 ## Requirements
 
-- Node.js 22.5–24.x (the server uses the built-in `node:sqlite` module). The repository pins Node 22.16.0 for predictable local and Render builds.
-- npm.
+- Node.js 22.5–24.x and npm.
+- A Supabase project.
+- A Render Web Service connected to this repository.
 
-## Run locally
+## 1. Create the Supabase database and private media bucket
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Create your private environment file:
-   ```bash
-   cp .env.example .env
-   ```
-3. Generate bcrypt hashes for the initial James and Meng passwords:
-   ```bash
-   npm run hash -- "your-private-initial-password"
-   ```
-   Run this once for each account and put the resulting hash into `JAMES_HASH` or `MENG_HASH` in `.env`. Do not put plaintext passwords in source files or commit `.env` to GitHub.
-4. Set `SESSION_SECRET` to a long random secret. One way to generate it:
-   ```bash
-   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
-   ```
-5. Start the app:
-   ```bash
-   npm run dev
-   ```
-6. Open http://localhost:5173.
+1. Create a project at https://supabase.com/.
+2. Open **SQL Editor** in the Supabase dashboard.
+3. Create a new query.
+4. Copy all the contents of `supabase/schema.sql` into the query and run it.
+5. Confirm that the tables `settings`, `account_passwords`, `memories`, and `items` exist in **Table Editor**.
+6. Open **Storage** and confirm that a private bucket named `olu-media` exists. The schema creates it as private with a 50 MB file limit and image/video MIME restrictions.
 
-On first startup, the environment password hashes are copied into the persistent `account_passwords` table. Later password changes are saved in SQLite, so production must use persistent storage.
+The SQL enables Row Level Security and denies browser roles direct access to the application tables. The server uses its server-side service-role credential. Do not expose that credential in the React client or commit it to GitHub.
 
-## Storage and backups
+## 2. Configure local environment variables
 
-`DATA_DIR` (default `./data`) contains:
+Copy `.env.example` to `.env` in the project root. Fill in:
 
-- `universe.db` — memories, profiles, letters, settings, and password hashes.
-- `uploads/` — uploaded photos and videos.
+- `SESSION_SECRET`: a random secret. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+- `SUPABASE_URL`: the Project URL from Supabase **Project Settings → API**.
+- `SUPABASE_SERVICE_ROLE_KEY`: the server-side `service_role` key from the Supabase API settings. Keep it private.
+- `SUPABASE_BUCKET`: leave this as `olu-media` unless you changed the bucket name in the SQL script.
+- `JAMES_HASH` and `MENG_HASH`: initial bcrypt hashes. Generate each with `npm run hash -- "your-private-password"` (10 or more characters). Do not use plaintext passwords here.
 
-For a complete manual backup, copy the entire `DATA_DIR` folder. The in-app JSON backup contains structured text data; uploaded media files remain in `DATA_DIR/uploads` and must be copied separately.
+Install and run locally:
 
-## Push the source code to GitHub
+```bash
+npm install
+npm run dev
+```
 
-1. Create a new **private** repository on GitHub (recommended because this project contains private application code and configuration templates).
-2. In the project folder, run:
-   ```bash
-   git init
-   git add .
-   git status
-   ```
-3. Check that `.env`, `data/`, and `node_modules/` are not listed. The `.gitignore` excludes them. Never upload real passwords, password hashes, session secrets, database files, or personal photos.
-4. Commit and connect your repository (replace the URL with your own GitHub repository URL):
-   ```bash
-   git commit -m "Prepare Our Little Universe for deployment"
-   git branch -M main
-   git remote add origin https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
-   git push -u origin main
-   ```
+Open http://localhost:5173.
 
-GitHub stores the source code. It does not run this full-stack Node.js + SQLite app as a live website by itself. Use a Node.js host such as Render to deploy it.
+## 3. Deploy on Render Free
 
-## Deploy on Render
-
-Create a **Web Service** connected to the GitHub repository.
+Create or update a **Web Service** connected to the GitHub repository:
 
 - Runtime: Node
-- Build command: `npm ci --include=dev && npm run build`
-- Start command: `npm start`
-- Node version: the repository includes `.node-version` and `.nvmrc` set to `22.16.0`; `package.json` also declares the supported range.
+- Root Directory: leave blank when `package.json` is at the repository root
+- Build Command: `npm ci --include=dev && npm run build`
+- Start Command: `npm start`
 
-Add a **Persistent Disk** mounted at `/var/data`, then configure these environment variables in Render:
+In Render **Environment**, add these variables:
 
-- `NODE_ENV` = `production`
-- `DATA_DIR` = `/var/data`
-- `SESSION_SECRET` = a newly generated long random secret
-- `JAMES_HASH` = James's initial bcrypt hash
-- `MENG_HASH` = Meng's initial bcrypt hash
+| Key | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `SESSION_SECRET` | Your generated random secret |
+| `SUPABASE_URL` | Your Supabase Project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Your private server-side `service_role` key |
+| `SUPABASE_BUCKET` | `olu-media` |
+| `JAMES_HASH` | James's bcrypt hash |
+| `MENG_HASH` | Meng's bcrypt hash |
 
-Do not use plaintext passwords as environment variables. Generate bcrypt hashes locally with `npm run hash` and paste only the hashes into the Render environment settings. After initial login, each account can change its password from Settings.
+Save using **Save, rebuild, and deploy**. No Render Persistent Disk or `DATA_DIR` variable is required for this Supabase version.
 
-**Important:** Render persistent disks are available on paid web services, not the Free plan. Keep the disk attached after deployment. The SQLite database and uploaded files live there. Without persistent storage, data can be lost when the service is redeployed or restarted. Do not commit the database or uploaded photos to GitHub.
+## 4. Optional: migrate an existing local SQLite database
+
+If you have the old local data folder, it should contain:
+
+```text
+data/
+  universe.db
+  uploads/
+    (your existing photo and video files)
+```
+
+Before migrating, configure `.env` with the Supabase URL, service-role key, and bucket. Then run this from the project root:
+
+```bash
+npm run migrate
+```
+
+The script imports settings, account password hashes, memories, entries, and referenced local media files. It preserves existing record IDs and synchronizes the database ID sequences. Keep your original `data` folder untouched until you have checked the live site and verified the imported data.
+
+This migration only works when you possess the original local `data/universe.db` and `data/uploads` files. It cannot recover data that has already disappeared from Render's temporary filesystem. The project ZIP intentionally does not include private database files or uploaded media.
+
+## 5. Backups and limits
+
+- The in-app JSON backup includes structured records and object keys. It does not bundle the actual media files. Keep a separate copy of important originals or export them from the private Supabase Storage bucket.
+- Supabase Free currently includes 500 MB database space and 1 GB file storage, with a maximum 50 MB upload size. Monitor usage in Supabase.
+- Supabase Free projects may pause after a period of low activity. Data is retained while paused; resume the project from the Supabase dashboard.
+- Render Free services can spin down after inactivity. Because records and uploads are stored in Supabase, a Render restart/redeploy does not delete them.
 
 ## Main features
 
 - Private login for James and Meng
-- Shared memories journal with multiple photos, search, filters, and edit/delete
-- Automatic image resizing and compression before upload
+- Shared memories journal with multiple photos, search, filters, edit/delete
+- Automatic image resizing and compression in the browser
 - Relationship timeline and photo gallery
 - About Us profiles and customizable favorites
-- Love letters and Open When letters
-- Playlist, places, bucket list, quiz, countdowns, and surprise page
+- Letters, playlist, places, bucket list, quiz, countdowns, and surprise page
+- Video clips
 - Shareable, read-only visitor page with explicitly selected content
-- JSON backup and restore, plus manual upload-folder backup
+- JSON backup and restore
 - Password change from Settings

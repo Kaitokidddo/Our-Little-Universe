@@ -15,7 +15,7 @@ const CFG = {
   bucket: { title: 'Our Bucket List', add: '+ Add a goal', empty: 'No goals yet. What do you want to do together?', fields: [T('title', 'Goal', 'text', 1), T('notes', 'Notes', 'area')] },
   countdown: { title: 'Countdowns', add: '+ Add a countdown', sort: 'date', empty: 'No countdowns yet. Anniversary? Birthday? Next meetup?', fields: [T('title', 'Occasion', 'text', 1), T('date', 'Date', 'date', 1)] },
   surprise: { title: 'Secret Surprises', add: '+ Add a surprise', photo: 1, empty: 'No surprises yet. Leave something sweet here.', fields: [T('title', 'Title', 'text', 1), T('message', 'Message', 'area', 1)] },
-  clip: { title: 'Video Clips', add: '+ Add a clip', photo: 1, video: 1, empty: 'No clips yet. Add a short video (100MB max).', fields: [T('title', 'Title', 'text', 1), T('description', 'What is happening', 'area')] },
+  clip: { title: 'Video Clips', add: '+ Add a clip', photo: 1, video: 1, empty: 'No clips yet. Add a short video (50MB max).', fields: [T('title', 'Title', 'text', 1), T('description', 'What is happening', 'area')] },
   loveletters: { title: 'Love Letters / Notes', add: '+ Write a letter', empty: 'No letters yet. Write the first one ♡', fields: [T('title', 'Title', 'text', 1), T('message', 'Message', 'area', 1)] },
   openwhen: { title: 'Open When Letters', add: '+ New "Open when…" letter', empty: 'No "Open when…" letters yet. Seal one for a day they will need it.', fields: [T('title', 'Title', 'text', 1), T('when', 'Open when…', 'select', 1, WHEN), T('message', 'Message', 'area', 1)] },
   event: { title: 'Upcoming Events', add: '+ Add an event', sort: 'date', empty: 'No events yet. Plan something together!', fields: [T('title', 'Event', 'text', 1), T('date', 'Date', 'date', 1), T('description', 'Details', 'area')] },
@@ -60,7 +60,7 @@ export function Form({ c, item, preset = {}, close, done, say }) {
       {f.type === 'area' ? <textarea rows="4" value={d[f.key] || ''} onChange={set(f.key)} />
         : f.type === 'select' ? <select value={d[f.key] || ''} onChange={set(f.key)}>{f.opts.map(o => <option key={o} value={o}>{o || '— none —'}</option>)}</select>
         : <input type={f.type} value={d[f.key] || ''} onChange={set(f.key)} />}</div>)}
-    {c.photo && <><label>Photo (optional)</label><input type="file" accept={c.video ? 'image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/gif,image/webp'} onChange={e => setFile(e.target.files[0])} /><small className="field-hint">Images are automatically resized and compressed before upload. Videos are kept at their original quality.</small>
+    {c.photo && <><label>Photo (optional)</label><input type="file" accept={c.video ? 'image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/gif,image/webp'} onChange={e => setFile(e.target.files[0])} /><small className="field-hint">Images are automatically resized and compressed before upload. Videos are kept at their original quality. Supabase Free allows files up to 50 MB.</small>
       {item?.photo && !rm && !file && <p><img className="pic" style={{ maxWidth: 200 }} src={'/uploads/' + item.photo} alt="" /><button type="button" className="ghost" onClick={() => setRm(true)}>Remove photo</button></p>}</>}
     <div className="row"><button disabled={busy}>{busy ? 'Saving…' : 'Save'}</button><button type="button" className="ghost" onClick={close}>Cancel</button></div></form></div>;
 }
@@ -148,7 +148,7 @@ export function Backup({ say }) {
     jf('/api/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j) }).then(() => say('Restored ♡ Reload the page.')).catch(e => say(e.message));
   };
   return <><h1>Backup & Restore</h1><div className="card"><h3>1. Download a backup</h3>
-    <p>Saves all text (memories, timeline, letters, profiles, etc.) as one file. <b>Photos are not inside this file</b> — they live in the <code>uploads</code> folder inside your DATA_DIR. Copy that folder too.</p>
+    <p>Saves your memories and entries as one JSON file. Photos and videos are stored separately in your private Supabase Storage bucket; this JSON file does not contain the media files.</p>
     <a href="/api/backup" download><button>Download backup</button></a>
     <h3 style={{ marginTop: 24 }}>2. Restore a backup</h3><p>Choose a backup file. We check it first, then ask you to confirm before replacing anything.</p>
     <input type="file" accept="application/json,.json" onChange={restore} /></div></>;
