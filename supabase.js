@@ -73,30 +73,52 @@ export function createClient(projectUrl, serviceRoleKey) {
     single() { this.singleMode = 'single'; return this.execute(); }
     maybeSingle() { this.singleMode = 'maybe'; return this.execute(); }
     async execute() {
-      if (this.executed) return this.executed;
+        if (this.executed) return this.executed;
+
       this.executed = (async () => {
-        if (Array.isArray(this.body) && this.body.length) {
-          const columns = [...new Set(this.body.flatMap(row => Object.keys(row)))].sort();
-          this.query.set('columns', columns.join(','));
-        }
         const url = `${origin}/rest/v1/${encodeURIComponent(this.table)}${this.query.size ? `?${this.query}` : ''}`;
-        const requestHeaders = { 'Content-Type': 'application/json' };
-        if (this.prefer.length) requestHeaders.Prefer = [...new Set(this.prefer)].join(',');
+
+        const requestHeaders = {
+          'Content-Type': 'application/json'
+        };
+
+        if (this.prefer.length) {
+          requestHeaders.Prefer = [...new Set(this.prefer)].join(',');
+        }
+
         const result = await request(url, {
           method: this.method,
           headers: requestHeaders,
-          body: this.body === undefined ? undefined : JSON.stringify(this.body),
+          body: this.body === undefined
+            ? undefined
+            : JSON.stringify(this.body),
         });
-        if (result.error) return result;
-        if (this.singleMode) {
-          const rows = Array.isArray(result.data) ? result.data : (result.data ? [result.data] : []);
-          if (rows.length > 1 || (this.singleMode === 'single' && rows.length !== 1)) {
-            return { data: null, error: { message: `Expected ${this.singleMode === 'single' ? 'one' : 'zero or one'} row; received ${rows.length}.` } };
+
+      if (result.error) return result;
+
+      if (this.singleMode) {
+      const rows = Array.isArray(result.data)
+        ? result.data
+        : (result.data ? [result.data] : []);
+
+      if (
+        rows.length > 1 ||
+        (this.singleMode === 'single' && rows.length !== 1)
+      ) {
+        return {
+          data: null,
+          error: {
+            message: `Expected ${this.singleMode === 'single' ? 'one' : 'zero or one'} row; received ${rows.length}.`
           }
-          return { data: rows[0] || null, error: null };
-        }
+        };
+      }
+
+      return { data: rows[0] || null, error: null };
+      }
+
         return result;
       })();
+
       return this.executed;
     }
     then(resolve, reject) { return this.execute().then(resolve, reject); }
